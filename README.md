@@ -2,7 +2,7 @@
 
 **Status: v1.0 (December 2026).** Playable on desktop and phones, installable, plays offline.
 
-An endless runner under a giant moon. You are Ember, a little fennec fox with a glowing scarf, sprinting across night dunes. Jump the cacti and tumbleweeds, duck the glowing bats, and keep going as the dunes get faster. The sky shifts through four palettes as you go.
+An endless runner under a giant moon. You are Ember, a little fennec fox with a glowing scarf, sprinting across night dunes. Jump the cacti, spike beds, boulders and tumbleweeds, duck the glowing bats, and keep going as the dunes get faster. The sky cycles from dusk through deep night and dawn to a golden day as you go.
 
 **Play:** https://zach-shirley.github.io/dune-dash/ · also in the [Foundry Arcade](https://foundry-arcade.vercel.app)
 

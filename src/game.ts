@@ -6,7 +6,7 @@ export const SPEED0 = 300;
 export const SPEED_MAX = 800;
 export const WORLD_W = 760;       // distance at which obstacles spawn, in world units
 
-export type ObsType = 'cactus' | 'cactus2' | 'tall' | 'weed' | 'bat';
+export type ObsType = 'cactus' | 'cactus2' | 'tall' | 'weed' | 'bat' | 'spikes' | 'boulder';
 export interface Obs { type: ObsType; x: number; w: number; h: number; y: number; vx: number } // y = height of the bottom edge above the ground
 export interface Fox { y: number; vy: number; duck: boolean; grounded: boolean }
 export interface World {
@@ -35,7 +35,9 @@ const hit = (a: { x: number; w: number; y: number; h: number }, o: Obs) =>
 function spawn(w: World, rnd: () => number) {
   const d = score(w);
   const pool: ObsType[] = ['cactus', 'cactus', 'cactus2', 'tall', 'weed'];
+  if (d > 150) pool.push('spikes');
   if (d > 200) pool.push('weed', 'bat');
+  if (d > 400) pool.push('boulder');
   if (d > 600) pool.push('bat', 'tall');
   const type = pool[Math.floor(rnd() * pool.length)];
   let o: Obs;
@@ -44,6 +46,8 @@ function spawn(w: World, rnd: () => number) {
     case 'cactus2': o = { type, x: 0, w: 54, h: 46, y: 0, vx: 0 }; break;
     case 'tall': o = { type, x: 0, w: 28, h: 68, y: 0, vx: 0 }; break;
     case 'weed': o = { type, x: 0, w: 34, h: 34, y: 0, vx: 70 + rnd() * 40 }; break;
+    case 'spikes': o = { type, x: 0, w: 72, h: 22, y: 0, vx: 0 }; break;
+    case 'boulder': o = { type, x: 0, w: 46, h: 46, y: 0, vx: 25 }; break;
     default: o = { type, x: 0, w: 36, h: 22, y: 22, vx: 40 }; break; // bat: bottom edge at 22, so ducking (20 tall) slips under
   }
   o.x = WORLD_W + 40;

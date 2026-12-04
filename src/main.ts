@@ -28,19 +28,20 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // ---------- palette (shifts through the "night" as you run) ----------
-type Pal = { top: string; bot: string; moon: string; far: string; near: string; ground: string; glow: string };
+type Pal = { top: string; bot: string; moon: string; far: string; near: string; ground: string; glow: string; night: number };
 const PALS: Pal[] = [
-  { top: '#120a2a', bot: '#4a2565', moon: '#ffe3a8', far: '#2a1650', near: '#1d0f3a', ground: '#150a2c', glow: '#ff9a4a' },
-  { top: '#060d26', bot: '#143a6a', moon: '#dff3ff', far: '#0f2850', near: '#0a1c3c', ground: '#071428', glow: '#5fd0ff' },
-  { top: '#1a0b22', bot: '#8a3a50', moon: '#ffd2a0', far: '#4a1c3c', near: '#33132e', ground: '#220d22', glow: '#ff7a5a' },
-  { top: '#04141c', bot: '#0f5058', moon: '#e0fff4', far: '#0b3a44', near: '#082a34', ground: '#051d26', glow: '#5ff0d0' },
+  { top: '#120a2a', bot: '#4a2565', moon: '#ffe3a8', far: '#2a1650', near: '#1d0f3a', ground: '#150a2c', glow: '#ff9a4a', night: 0.7 },
+  { top: '#060d26', bot: '#143a6a', moon: '#dff3ff', far: '#0f2850', near: '#0a1c3c', ground: '#071428', glow: '#5fd0ff', night: 1 },
+  { top: '#1a0b22', bot: '#8a3a50', moon: '#ffd2a0', far: '#4a1c3c', near: '#33132e', ground: '#220d22', glow: '#ff7a5a', night: 0.3 },
+  { top: '#14396b', bot: '#e9915a', moon: '#fff0b8', far: '#5a3a6a', near: '#3c2552', ground: '#2a1a3a', glow: '#ffc36b', night: 0 },
+  { top: '#04141c', bot: '#0f5058', moon: '#e0fff4', far: '#0b3a44', near: '#082a34', ground: '#051d26', glow: '#5ff0d0', night: 1 },
 ];
 const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a: string, b: string, t: number) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function pal(dist: number): Pal {
   const f = dist / 16000, i = Math.floor(f) % PALS.length, t = f - Math.floor(f), a = PALS[i], b = PALS[(i + 1) % PALS.length];
   const e = t < 0.7 ? 0 : (t - 0.7) / 0.3; // hold each palette, then blend
-  return { top: mix(a.top, b.top, e), bot: mix(a.bot, b.bot, e), moon: mix(a.moon, b.moon, e), far: mix(a.far, b.far, e), near: mix(a.near, b.near, e), ground: mix(a.ground, b.ground, e), glow: mix(a.glow, b.glow, e) };
+  return { top: mix(a.top, b.top, e), bot: mix(a.bot, b.bot, e), moon: mix(a.moon, b.moon, e), far: mix(a.far, b.far, e), near: mix(a.near, b.near, e), ground: mix(a.ground, b.ground, e), glow: mix(a.glow, b.glow, e), night: a.night + (b.night - a.night) * e };
 }
 
 // ---------- fixed stars ----------
@@ -62,14 +63,14 @@ function drawBackground() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const tm = performance.now() / 1000;
   ctx.fillStyle = '#fff';
-  for (const s of stars) { ctx.globalAlpha = 0.35 + 0.35 * Math.sin(tm * 1.5 + s.p); ctx.beginPath(); ctx.arc(((s.x * W) - w.dist * 0.01 * S + W * 4) % W, s.y * GY, s.r, 0, 6.3); ctx.fill(); }
+  for (const s of stars) { ctx.globalAlpha = (0.35 + 0.35 * Math.sin(tm * 1.5 + s.p)) * p.night; ctx.beginPath(); ctx.arc(((s.x * W) - w.dist * 0.01 * S + W * 4) % W, s.y * GY, s.r, 0, 6.3); ctx.fill(); }
   ctx.globalAlpha = 1;
   // giant moon with halo
   const mx = W * 0.72, my = GY * 0.42, mr = Math.min(W, GY) * 0.17;
   const halo = ctx.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 3.2); halo.addColorStop(0, p.glow + '55'); halo.addColorStop(1, p.glow + '00');
   ctx.fillStyle = halo; ctx.fillRect(0, 0, W, GY);
   ctx.fillStyle = p.moon; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.3); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.08)'; for (const [dx, dy, r] of [[-0.3, -0.2, 0.18], [0.25, 0.1, 0.24], [-0.1, 0.35, 0.12]]) { ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 6.3); ctx.fill(); }
+  ctx.fillStyle = `rgba(0,0,0,${0.08 * p.night})`; for (const [dx, dy, r] of [[-0.3, -0.2, 0.18], [0.25, 0.1, 0.24], [-0.1, 0.35, 0.12]]) { ctx.beginPath(); ctx.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 6.3); ctx.fill(); }
   dune(0.05, 38, GY - 20 * S, 0.006, p.far);
   dune(0.2, 26, GY + 4 * S, 0.011, p.near);
   // ground band
@@ -95,6 +96,15 @@ function drawObstacle(o: G.Obs) {
         rr(cx + cw * 0.62, GY - hh * 0.5, cw * 0.38, hh * 0.12, cw * 0.06); rr(cx + cw * 0.86, GY - hh * 0.5 - hh * 0.22, cw * 0.14, hh * 0.34, cw * 0.07);
       }
     }
+  } else if (o.type === 'spikes') {
+    ctx.fillStyle = '#1a0f33'; ctx.strokeStyle = p.glow + 'cc'; ctx.lineWidth = 2;
+    const n = 5, sw = wd / n;
+    for (let k = 0; k < n; k++) { const hh = h * (k % 2 ? 0.75 : 1); ctx.beginPath(); ctx.moveTo(x + k * sw, GY); ctx.lineTo(x + k * sw + sw / 2, GY - hh); ctx.lineTo(x + (k + 1) * sw, GY); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  } else if (o.type === 'boulder') {
+    const r = h / 2; ctx.translate(x + r, y - r); ctx.rotate(-w.t * 3);
+    ctx.fillStyle = '#2a2342'; ctx.strokeStyle = p.glow + 'aa'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, rr2 = r * (0.85 + ((k * 7) % 3) * 0.08); ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.2); ctx.lineTo(r * 0.1, r * 0.1); ctx.lineTo(r * 0.3, r * 0.5); ctx.stroke();
   } else if (o.type === 'weed') {
     const r = h / 2; ctx.translate(x + r, y - r); ctx.rotate(-w.t * 6);
     ctx.strokeStyle = '#c9923f'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(80,40,10,.5)';
