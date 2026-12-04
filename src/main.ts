@@ -184,7 +184,7 @@ function frame(now: number) {
       if (w.dead) { die(); break; }
       acc -= DT;
     }
-    const sc = G.score(w); $('score').textContent = String(sc);
+    const sc = G.score(w); $('score').textContent = String(sc); if (sc > best) $('best').textContent = String(sc);
     const m = Math.floor(sc / 100);
     if (m > lastMilestone) { lastMilestone = m; flash = 1; A.sfx('ding', m); }
     A.setMusicSpeed(1 + (w.speed - G.SPEED0) / (G.SPEED_MAX - G.SPEED0) * 0.22);
