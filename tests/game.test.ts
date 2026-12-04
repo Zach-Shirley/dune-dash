@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest';
+import * as G from '../src/game';
+
+const DT = 1 / 120;
+const none: G.Input = { jumpPressed: false, jumpHeld: false, duck: false };
+
+/** A simple perfect-timing bot: jumps cacti and weeds, ducks bats. Proves every generated course is beatable. */
+function bot(w: G.World): G.Input {
+  const ahead = w.obs.filter(o => o.x + o.w > G.FOX_X).sort((a, b) => a.x - b.x)[0];
+  if (!ahead) return none;
+  const rel = w.speed + ahead.vx;
+  const dist = ahead.x - (G.FOX_X + 29);
+  if (ahead.type === 'bat') return { jumpPressed: false, jumpHeld: false, duck: dist < rel * 0.5 && ahead.x + ahead.w > G.FOX_X - 10 };
+  const lead = rel * (ahead.type === 'tall' ? 0.27 : 0.22);
+  const go = w.fox.grounded && dist < lead && dist > 0;
+  return { jumpPressed: go, jumpHeld: true, duck: false };
+}
+
+describe('runner physics', () => {
+  it('a jump goes up, peaks near 128 units and lands', () => {
+    const w = G.newWorld(); w.obs = []; w.gap = 1e9;
+    G.step(w, DT, { ...none, jumpPressed: true, jumpHeld: true });
+    let peak = 0, air = 1;
+    while (!w.fox.grounded && air < 400) { G.step(w, DT, { ...none, jumpHeld: true }); peak = Math.max(peak, w.fox.y); air++; }
+    expect(peak).toBeGreaterThan(110); expect(peak).toBeLessThan(140); expect(w.fox.grounded).toBe(true);
+  });
+  it('releasing the jump early gives a shorter hop', () => {
+    const run = (hold: boolean) => { const w = G.newWorld(); w.obs = []; w.gap = 1e9; G.step(w, DT, { ...none, jumpPressed: true, jumpHeld: true }); let p = 0; for (let i = 0; i < 300; i++) { G.step(w, DT, { ...none, jumpHeld: hold }); p = Math.max(p, w.fox.y); } return p; };
+    expect(run(false)).toBeLessThan(run(true) * 0.7);
+  });
+  it('speed ramps up and stays under the cap', () => {
+    expect(G.speedAt(0)).toBe(G.SPEED0); expect(G.speedAt(5000)).toBeGreaterThan(G.speedAt(1000));
+    expect(G.speedAt(1e9)).toBeLessThanOrEqual(G.SPEED_MAX); expect(G.speedAt(1e9)).toBeGreaterThan(G.SPEED_MAX - 1);
+  });
+  it('running into a cactus ends the run', () => {
+    const w = G.newWorld(); for (let i = 0; i < 3000 && !w.dead; i++) G.step(w, DT, none);
+    expect(w.dead).toBe(true);
+  });
+  it('ducking slips under a bat that standing would hit', () => {
+    const mk = () => { const w = G.newWorld(); w.gap = 1e9; w.obs = [{ type: 'bat', x: 300, w: 36, h: 22, y: 22, vx: 0 }]; return w; };
+    const a = mk(); for (let i = 0; i < 130; i++) G.step(a, DT, none);
+    const b = mk(); for (let i = 0; i < 130; i++) G.step(b, DT, { ...none, duck: true });
+    expect(a.dead).toBe(true); expect(b.dead).toBe(false);
+  });
+  it('is deterministic for a seed', () => {
+    const a = G.newWorld(5), b = G.newWorld(5);
+    for (let i = 0; i < 2000; i++) { const ia = bot(a); G.step(a, DT, ia); G.step(b, DT, bot(b)); }
+    expect(a.obs).toEqual(b.obs);
+  });
+});
+
+describe('fairness', () => {
+  for (const seed of [1, 2, 3, 42, 99, 1234]) {
+    it(`a timing bot clears 90 seconds on seed ${seed}`, () => {
+      const w = G.newWorld(seed);
+      for (let i = 0; i < 120 * 90 && !w.dead; i++) G.step(w, DT, bot(w));
+      expect(w.dead).toBe(false);
+      expect(G.score(w)).toBeGreaterThan(1500);
+    });
+  }
+  it('obstacle gaps always leave room to land', () => {
+    const w = G.newWorld(7); let minGap = Infinity, prev: G.Obs | null = null;
+    for (let i = 0; i < 120 * 60; i++) { G.step(w, DT, bot(w)); const l = w.obs[w.obs.length - 1]; if (l && l !== prev) { if (prev) minGap = Math.min(minGap, l.x - (prev.x + prev.w)); prev = l; } }
+    expect(minGap).toBeGreaterThan(G.SPEED0 * 0.7);
+  });
+});

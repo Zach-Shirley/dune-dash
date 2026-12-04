@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#120a2a" />
+    <meta name="description" content="Dune Dash: guide Ember the fennec fox across moonlit dunes. Jump cacti, duck bats, and outrun the speed. One-button endless runner." />
+    <meta property="og:title" content="Dune Dash" />
+    <meta property="og:description" content="An endless desert runner under a giant moon. Jump, duck, and beat your best. From Foundry." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Dune Dash</title>
+  </head>
+  <body>
+    <canvas id="cv" aria-label="Dune Dash game"></canvas>
+    <header class="hud" id="hud" hidden>
+      <div class="score"><small>Score</small><b id="score">0</b></div>
+      <div class="score"><small>Best</small><b id="best">0</b></div>
+      <div class="spacer"></div>
+      <button class="pill" id="pause-btn" type="button" aria-label="Pause">❚❚</button>
+      <button class="pill" id="mute-btn" type="button" aria-label="Sound">♪</button>
+    </header>
+    <div class="touch" id="touch" hidden><span>TAP · jump</span><span>HOLD LOWER EDGE · duck</span></div>
+
+    <section class="overlay" id="start">
+      <div class="panel">
+        <h1 class="logo">Dune<span>Dash</span></h1>
+        <p class="tag">Run with Ember across the moonlit dunes.</p>
+        <button class="btn primary" id="play-btn" type="button">Run</button>
+        <ul class="how">
+          <li><b>Space</b>, <b>↑</b> or <b>tap</b>: jump (hold for height)</li>
+          <li><b>↓</b> or <b>hold the lower edge</b>: duck under bats</li>
+          <li>The dunes get faster. Don't stop.</li>
+        </ul>
+        <p class="records" id="records"></p>
+      </div>
+    </section>
+    <section class="overlay" id="over" hidden>
+      <div class="panel">
+        <h2 id="over-title">Tripped!</h2>
+        <div class="big" id="over-score">0</div>
+        <p class="tag" id="over-text"></p>
+        <button class="btn primary" id="again-btn" type="button">Run again</button>
+        <button class="btn ghost" id="over-menu" type="button">Menu</button>
+      </div>
+    </section>
+    <section class="overlay" id="pause" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="btn primary" id="resume-btn" type="button">Resume</button>
+        <div class="seg">
+          <button class="chip" id="music-btn" type="button" aria-pressed="true">♪ Music</button>
+          <button class="chip" id="sfx-btn" type="button" aria-pressed="true">🔊 Sound</button>
+        </div>
+        <button class="btn ghost" id="quit-btn" type="button">Quit to menu</button>
+      </div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

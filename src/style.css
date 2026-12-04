@@ -1,0 +1,33 @@
+:root { --bg: #0d0720; --ink: #f4ecff; --muted: #a59ac8; --amber: #ffb04a; --amber2: #ffd28a; --teal: #5ff0d0; --panel: #1a1038; --panel2: #2a1a58;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.hud[hidden] { display: none; }
+.spacer { flex: 1; }
+.score { padding: 5px 14px; border-radius: 16px; text-align: center; min-width: 78px; background: rgba(20,10,48,.6); backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.score small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.score b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.pill { pointer-events: auto; width: 44px; height: 44px; border-radius: 16px; border: 0; color: var(--ink); font-size: 16px; cursor: pointer; background: rgba(20,10,48,.6); backdrop-filter: blur(6px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.pill.off { opacity: .45; }
+.touch { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; padding: 0 16px; pointer-events: none; font-size: 11px; letter-spacing: .1em; color: rgba(244,236,255,.35); }
+.touch[hidden] { display: none; }
+.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(8, 4, 22, .55); backdrop-filter: blur(5px); }
+.overlay[hidden] { display: none; }
+.panel { width: min(100%, 370px); padding: 26px 22px; border-radius: 30px; display: flex; flex-direction: column; gap: 12px; text-align: center; background: linear-gradient(180deg, rgba(42,26,88,.95), rgba(20,10,48,.96)); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.1); border: 1px solid rgba(255,176,74,.15); }
+.logo { margin: 0; font-size: 56px; font-weight: 900; line-height: 1; background: linear-gradient(180deg, #fff, var(--amber2) 45%, #ff6a3a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255,150,70,.45)); }
+.logo span { display: block; font-size: 64px; letter-spacing: .04em; }
+h2 { margin: 0; font-size: 28px; }
+.tag { margin: 0; color: var(--muted); }
+.big { font-size: 64px; font-weight: 900; line-height: 1; color: var(--amber2); font-variant-numeric: tabular-nums; filter: drop-shadow(0 0 16px rgba(255,176,74,.4)); }
+.btn { padding: 15px 16px; border: 0; border-radius: 20px; font: inherit; font-weight: 800; font-size: 18px; color: var(--ink); cursor: pointer; background: linear-gradient(180deg, var(--panel2), var(--panel)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 6px 16px rgba(0,0,0,.35); transition: filter .12s, transform .12s; }
+.btn:hover { filter: brightness(1.2); } .btn:active { transform: scale(.97); }
+.btn.primary { color: #2a1200; background: linear-gradient(180deg, var(--amber2), var(--amber)); box-shadow: 0 8px 24px rgba(255,176,74,.35); }
+.btn.ghost { background: transparent; box-shadow: none; color: var(--muted); }
+.how { text-align: left; margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: #d6cbf2; }
+.records { margin: 0; font-size: 12.5px; color: var(--muted); }
+.seg { display: flex; gap: 8px; justify-content: center; }
+.chip { padding: 9px 16px; border: 1px solid rgba(165,154,200,.3); border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); background: transparent; cursor: pointer; }
+.chip[aria-pressed="true"] { color: #2a1200; background: var(--amber); border-color: var(--amber); }
+@media (max-height: 480px) { .panel { gap: 6px; padding: 14px; } .how { display: none; } .logo { font-size: 36px; } .logo span { font-size: 40px; } .big { font-size: 40px; } }
