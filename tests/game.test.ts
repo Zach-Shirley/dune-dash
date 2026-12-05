@@ -84,3 +84,43 @@ describe('fairness', () => {
     expect(w.gems >= 0).toBe(true); void got;
   });
 });
+
+describe('magnet', () => {
+  it('picking up a magnet starts a timer that runs out', () => {
+    const w = G.newWorld(); w.obs = []; w.gap = 1e9; w.pick = [{ kind: 'magnet', x: G.FOX_X + 10, y: 15 }];
+    G.step(w, DT, none);
+    expect(w.magnet).toBeGreaterThan(G.MAGNET_TIME - 0.1); expect(w.pick.length).toBe(0);
+    for (let i = 0; i < 120 * 7; i++) { w.obs = []; w.gap = 1e9; G.step(w, DT, none); }
+    expect(w.magnet).toBe(0);
+  });
+  it('pulls a gem toward the fox only while active', () => {
+    const mk = (m: number) => { const w = G.newWorld(); w.obs = []; w.gap = 1e9; w.magnet = m; w.pick = [{ kind: 'gem', x: G.FOX_X + 200, y: 120 }]; return w; };
+    const on = mk(5), off = mk(0);
+    for (let i = 0; i < 20; i++) { G.step(on, DT, none); G.step(off, DT, none); }
+    const dOn = on.pick[0]?.y ?? 0, dOff = off.pick[0].y;
+    expect(dOff).toBe(120); expect(dOn).toBeLessThan(100);
+  });
+  it('a pulled gem is collected without jumping for it', () => {
+    const w = G.newWorld(); w.obs = []; w.gap = 1e9; w.magnet = 5; w.pick = [{ kind: 'gem', x: G.FOX_X + 150, y: 118 }];
+    for (let i = 0; i < 120 && w.gems === 0; i++) G.step(w, DT, none);
+    expect(w.gems).toBe(1);
+  });
+  it('does not pull gems outside its range', () => {
+    const w = G.newWorld(); w.obs = []; w.gap = 1e9; w.magnet = 5; w.pick = [{ kind: 'gem', x: G.FOX_X + G.MAGNET_RANGE + 200, y: 118 }];
+    G.step(w, DT, none);
+    expect(w.pick[0].y).toBe(118);
+  });
+  it('never spawns before the score threshold, and does spawn later', () => {
+    const early = G.newWorld(11); let seenEarly = false, seenLate = false;
+    for (let i = 0; i < 120 * 120 && !early.dead; i++) {
+      G.step(early, DT, bot(early));
+      if (early.pick.some(p => p.kind === 'magnet')) { if (G.score(early) < G.MAGNET_MIN_SCORE) seenEarly = true; else seenLate = true; }
+    }
+    expect(seenEarly).toBe(false); expect(seenLate).toBe(true);
+  });
+  it('does not change obstacle layouts (own rng stream)', () => {
+    const a = G.newWorld(5), b = G.newWorld(5);
+    for (let i = 0; i < 4000; i++) { G.step(a, DT, bot(a)); G.step(b, DT, bot(b)); if (i === 1000) b.magnet = 6; }
+    expect(a.obs).toEqual(b.obs);
+  });
+});

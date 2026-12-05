@@ -8,12 +8,16 @@ export const WORLD_W = 760;       // distance at which obstacles spawn, in world
 
 export type ObsType = 'cactus' | 'cactus2' | 'tall' | 'weed' | 'bat' | 'spikes' | 'boulder';
 export interface Obs { type: ObsType; x: number; w: number; h: number; y: number; vx: number } // y = height of the bottom edge above the ground
-export interface Pick { kind: 'gem' | 'shield'; x: number; y: number } // y = centre height above ground
+export interface Pick { kind: 'gem' | 'shield' | 'magnet'; x: number; y: number } // y = centre height above ground
 export const GEM_POINTS = 10;
+export const MAGNET_TIME = 6;          // seconds a magnet lasts
+export const MAGNET_RANGE = 280;       // world units within which gems are pulled
+export const MAGNET_MIN_SCORE = 400;   // magnets only appear once the score passes this
+const MAGNET_PULL = 700;               // units per second a pulled gem travels
 export interface Fox { y: number; vy: number; duck: boolean; grounded: boolean }
 export interface World {
   t: number; dist: number; speed: number; fox: Fox; obs: Obs[]; gap: number; dead: boolean; seed: number; rngState: number; ducking: boolean;
-  pick: Pick[]; gems: number; shield: boolean; inv: number; saves: number;
+  pick: Pick[]; gems: number; shield: boolean; inv: number; saves: number; magnet: number;
 }
 export interface Input { jumpPressed: boolean; jumpHeld: boolean; duck: boolean }
 
@@ -23,7 +27,7 @@ export function makeRng(seed: number) {
 }
 
 export function newWorld(seed = 1): World {
-  return { t: 0, dist: 0, speed: SPEED0, fox: { y: 0, vy: 0, duck: false, grounded: true }, obs: [], gap: 520, dead: false, seed, rngState: seed >>> 0, ducking: false, pick: [], gems: 0, shield: false, inv: 0, saves: 0 };
+  return { t: 0, dist: 0, speed: SPEED0, fox: { y: 0, vy: 0, duck: false, grounded: true }, obs: [], gap: 520, dead: false, seed, rngState: seed >>> 0, ducking: false, pick: [], gems: 0, shield: false, inv: 0, saves: 0, magnet: 0 };
 }
 export const score = (w: World) => Math.floor(w.dist / 10) + w.gems * GEM_POINTS;
 const run = (w: World) => Math.floor(w.dist / 10);
@@ -60,6 +64,10 @@ function spawn(w: World, rnd: () => number) {
   const pr = makeRng(w.seed * 31 + Math.floor(w.dist) * 3 + 11);
   if (pr() < 0.5) for (let i = -1; i <= 1; i++) w.pick.push({ kind: 'gem', x: o.x + o.w / 2 + i * 38, y: i === 0 ? 118 : 90 });
   else if (d > 250 && !w.shield && !w.pick.some(p => p.kind === 'shield') && pr() < 0.35) w.pick.push({ kind: 'shield', x: o.x + o.w + 140, y: 26 });
+  // magnets use a third stream so gem/shield placement is untouched
+  const mr = makeRng(w.seed * 17 + Math.floor(w.dist) * 5 + 3);
+  if (score(w) >= MAGNET_MIN_SCORE && w.magnet <= 0 && !w.pick.some(p => p.kind === 'magnet') && mr() < 0.3)
+    w.pick.push({ kind: 'magnet', x: o.x + o.w + 260, y: 60 });
   // gap to the next obstacle: always enough for a jump and landing
   w.gap = o.w + w.speed * (0.8 + rnd() * 0.75) + (o.vx ? o.vx * 0.5 : 0);
 }
@@ -90,11 +98,21 @@ export function step(w: World, dt: number, inp: Input) {
   const rnd = makeRng(w.seed + Math.floor(w.dist) * 7 + w.obs.length);
   if (!last || last.x < WORLD_W - w.gap) spawn(w, rnd);
   const box = foxBox(f);
+  // magnet: pull nearby gems toward the fox
+  w.magnet = Math.max(0, w.magnet - dt);
+  if (w.magnet > 0) {
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    for (const p of w.pick) {
+      if (p.kind !== 'gem') continue;
+      const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy);
+      if (d < MAGNET_RANGE && d > 0.001) { const m = Math.min(d, MAGNET_PULL * dt); p.x += dx / d * m; p.y += dy / d * m; }
+    }
+  }
   // pickups
   w.pick = w.pick.filter(p => {
     if (p.x < -40) return false;
     if (box.x < p.x + 11 && box.x + box.w > p.x - 11 && box.y < p.y + 11 && box.y + box.h > p.y - 11) {
-      if (p.kind === 'gem') w.gems++; else w.shield = true;
+      if (p.kind === 'gem') w.gems++; else if (p.kind === 'magnet') w.magnet = MAGNET_TIME; else w.shield = true;
       return false;
     }
     return true;

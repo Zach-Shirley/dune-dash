@@ -1,6 +1,7 @@
 import './style.css';
 import * as G from './game';
 import * as A from './audio';
+import { Meta, SKINS, dailySeed, todayKey, type Skin } from './meta';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
@@ -12,6 +13,8 @@ let phase: Phase = 'ready';
 let best = Number(localStorage.getItem('dunedash.best') || 0), runs = Number(localStorage.getItem('dunedash.runs') || 0);
 let jumpHeld = false, duckKey = false, duckTouch = false, jumpBuf = 0, deadAt = 0, flash = 0, lastMilestone = 0, wasGrounded = true, wasDuck = false;
 const hooks = { invincible: false };
+const meta = new Meta(localStorage);
+let daily = false, dayKey = todayKey(), skin: Skin = meta.selected, seenMagnet = 0;
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: string }
 let parts: Part[] = [];
 
@@ -123,9 +126,9 @@ function drawObstacle(o: G.Obs) {
 function rr(x: number, y: number, w2: number, h: number, r: number) {
   ctx.beginPath(); ctx.roundRect(x, y, w2, h, r); ctx.fill(); ctx.stroke();
 }
-const FOX = '#ff9a4a', FOX2 = '#ffd9a8', FOXD = '#c8602a';
 function drawFox() {
   const f = w.fox, p = pal(w.dist);
+  const FOX = skin.fur, FOX2 = skin.belly, FOXD = skin.dark, scarf = skin.scarf ?? p.glow;
   const fx = px(G.FOX_X + 17), fy = GY - px(f.y);
   const run = f.grounded && !w.dead;
   const ph = w.dist * 0.075;
@@ -134,14 +137,14 @@ function drawFox() {
   if (w.dead) { ctx.translate(0, -8); ctx.rotate(-1.35 + Math.sin((performance.now() - deadAt) / 90) * 0.04); }
   if (duck) ctx.scale(1.18, 0.62);
   // scarf (behind)
-  ctx.strokeStyle = p.glow; ctx.shadowColor = p.glow; ctx.shadowBlur = 12; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.strokeStyle = scarf; ctx.shadowColor = scarf; ctx.shadowBlur = 12; ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(10, -28);
   for (let i = 1; i <= 8; i++) ctx.lineTo(10 - i * 6.5, -28 + Math.sin(w.t * 14 - i * 0.7) * (2 + i * 0.7) + (f.grounded ? 0 : -f.vy * 0.004 * i) + i * (duck ? 0 : 0.6));
   ctx.stroke(); ctx.shadowBlur = 0;
   // tail
   const tw = Math.sin(w.t * 10) * 4;
   ctx.fillStyle = FOX; ctx.beginPath(); ctx.moveTo(-14, -24); ctx.quadraticCurveTo(-40, -34 + tw, -44, -18 + tw); ctx.quadraticCurveTo(-28, -16, -14, -18); ctx.fill();
-  ctx.fillStyle = FOX2; ctx.beginPath(); ctx.moveTo(-34, -29 + tw); ctx.quadraticCurveTo(-46, -24 + tw, -44, -18 + tw); ctx.quadraticCurveTo(-38, -20 + tw, -34, -29 + tw); ctx.fill();
+  ctx.fillStyle = skin.tip; ctx.beginPath(); ctx.moveTo(-34, -29 + tw); ctx.quadraticCurveTo(-46, -24 + tw, -44, -18 + tw); ctx.quadraticCurveTo(-38, -20 + tw, -34, -29 + tw); ctx.fill();
   // legs
   ctx.strokeStyle = FOXD; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
   const leg = (hx: number, a: number) => {
@@ -149,7 +152,7 @@ function drawFox() {
     const lift = run ? Math.max(0, Math.cos(ph + a)) * 5 : 4;
     ctx.beginPath(); ctx.moveTo(hx, -16); ctx.lineTo(hx + sw, -2 - lift); ctx.stroke();
   };
-  leg(-12, 0); leg(12, Math.PI); ctx.strokeStyle = '#a84a1e'; leg(-6, Math.PI); leg(18, 0);
+  leg(-12, 0); leg(12, Math.PI); ctx.strokeStyle = mix(FOXD, '#000000', 0.2); leg(-6, Math.PI); leg(18, 0);
   // body
   ctx.fillStyle = FOX; ctx.beginPath(); ctx.ellipse(2, -24, 23, 13, 0, 0, 6.3); ctx.fill();
   ctx.fillStyle = FOX2; ctx.beginPath(); ctx.ellipse(6, -19, 15, 6, 0, 0, 6.3); ctx.fill();
@@ -167,11 +170,16 @@ function drawPicks() {
   const p0 = pal(w.dist);
   for (const p of w.pick) {
     const x = px(p.x), y = GY - px(p.y) + Math.sin(w.t * 4 + p.x * 0.05) * 3 * S, r = (p.kind === 'gem' ? 9 : 13) * S;
-    ctx.save(); ctx.translate(x, y); ctx.shadowColor = p.kind === 'gem' ? '#7ef0e0' : '#9ad0ff'; ctx.shadowBlur = 14;
+    ctx.save(); ctx.translate(x, y); ctx.shadowColor = p.kind === 'gem' ? '#7ef0e0' : p.kind === 'magnet' ? '#ff5a78' : '#9ad0ff'; ctx.shadowBlur = 14;
     if (p.kind === 'gem') {
       ctx.rotate(0.15 * Math.sin(w.t * 3)); ctx.scale(Math.abs(Math.cos(w.t * 2.6 + p.x * 0.02)) * 0.45 + 0.55, 1);
       ctx.fillStyle = '#5fe8d2'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.8, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, 0); ctx.lineTo(0, -r * 0.1); ctx.closePath(); ctx.fill();
+    } else if (p.kind === 'magnet') { // horseshoe magnet
+      ctx.fillStyle = 'rgba(255,90,120,.18)'; ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, 6.3); ctx.fill();
+      ctx.lineWidth = r * 0.55; ctx.lineCap = 'butt'; ctx.strokeStyle = '#ff5a78';
+      ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 0.6, Math.PI, 0); ctx.lineTo(r * 0.6, r * 0.5); ctx.moveTo(-r * 0.6, -r * 0.05); ctx.lineTo(-r * 0.6, r * 0.5); ctx.stroke();
+      ctx.strokeStyle = '#f4ecff'; ctx.beginPath(); ctx.moveTo(-r * 0.6, r * 0.5); ctx.lineTo(-r * 0.6, r * 0.8); ctx.moveTo(r * 0.6, r * 0.5); ctx.lineTo(r * 0.6, r * 0.8); ctx.stroke();
     } else {
       ctx.fillStyle = 'rgba(120,190,255,.25)'; ctx.strokeStyle = '#9ad0ff'; ctx.lineWidth = 2.5 * S;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.3); ctx.fill(); ctx.stroke();
@@ -186,6 +194,13 @@ function drawShield() {
   const f = w.fox, x = px(G.FOX_X + 18), y = GY - px(f.y) - px(f.duck && f.grounded ? 12 : 24), r = px(f.duck && f.grounded ? 34 : 40);
   ctx.save(); ctx.globalAlpha = w.shield ? 0.75 : Math.min(1, w.inv * 2) * Math.abs(Math.sin(w.t * 30)); ctx.strokeStyle = '#9ad0ff'; ctx.fillStyle = 'rgba(130,190,255,.14)'; ctx.lineWidth = 3 * S; ctx.shadowColor = '#9ad0ff'; ctx.shadowBlur = 16;
   ctx.beginPath(); ctx.arc(x, y, r * (1 + Math.sin(w.t * 6) * 0.03), 0, 6.3); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawMagnet() {
+  if (w.magnet <= 0) return;
+  const f = w.fox, x = px(G.FOX_X + 18), y = GY - px(f.y) - 24 * S;
+  ctx.save(); ctx.strokeStyle = '#ff5a78'; ctx.lineWidth = 2 * S; ctx.shadowColor = '#ff5a78'; ctx.shadowBlur = 12;
+  for (let i = 0; i < 3; i++) { const k = ((w.t * 1.2 + i / 3) % 1); ctx.globalAlpha = (1 - k) * 0.5; ctx.beginPath(); ctx.arc(x, y, px(40 + k * (G.MAGNET_RANGE - 40)), 0, 6.3); ctx.stroke(); }
+  ctx.restore();
 }
 function drawParts(dt: number) {
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; }
@@ -226,7 +241,11 @@ function frame(now: number) {
       if (w.dead) { die(); break; }
       acc -= DT;
     }
-    const sc = G.score(w); $('score').textContent = String(sc); if (sc > best) $('best').textContent = String(sc);
+    const sc = G.score(w); $('score').textContent = String(sc); if (sc > (daily ? meta.dailyBest(dayKey) : best)) $('best').textContent = String(sc);
+    const ring = $('mag-ring'); ring.hidden = w.magnet <= 0;
+    if (w.magnet > 0) ring.style.setProperty('--p', String(Math.round(w.magnet / G.MAGNET_TIME * 360)));
+    if (w.magnet > seenMagnet) { A.sfx('shield'); sparkle('#ff5a78', 16); }
+    seenMagnet = w.magnet;
     const m = Math.floor(sc / 100);
     if (m > lastMilestone) { lastMilestone = m; flash = 1; A.sfx('ding', m); }
     A.setMusicSpeed(1 + (w.speed - G.SPEED0) / (G.SPEED_MAX - G.SPEED0) * 0.22);
@@ -240,6 +259,7 @@ function frame(now: number) {
   drawParts(dt);
   drawFox();
   drawShield();
+  drawMagnet();
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.12})`; ctx.fillRect(0, 0, W, H); }
   if (phase === 'play' && w.speed > 480) { // speed streaks
     ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1;
@@ -251,9 +271,10 @@ function frame(now: number) {
 
 // ---------- flow ----------
 const show = (id: string) => { $(id).hidden = false; }, hide = (id: string) => { $(id).hidden = true; };
-function begin() {
-  w = G.newWorld(Math.floor(Math.random() * 1e6)); parts = []; seenGems = 0; seenShield = false; seenSaves = 0; lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
-  $('score').textContent = '0'; $('best').textContent = String(best);
+function begin(isDaily = false) {
+  daily = isDaily === true; dayKey = todayKey();
+  w = G.newWorld(daily ? dailySeed(dayKey) : Math.floor(Math.random() * 1e6)); seenMagnet = 0; $('mag-ring').hidden = true; parts = []; seenGems = 0; seenShield = false; seenSaves = 0; lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
+  $('score').textContent = '0'; $('best').textContent = String(daily ? meta.dailyBest(dayKey) : best); $('best-l').textContent = daily ? 'Daily best' : 'Best';
   ['start', 'over', 'pause'].forEach(hide); show('hud'); show('touch');
   phase = 'play'; acc = 0; last = performance.now();
   A.unlock(); A.sfx('click');
@@ -262,13 +283,18 @@ function begin() {
 function die() {
   phase = 'dead'; deadAt = performance.now(); A.sfx('die');
   const sc = G.score(w); runs++; localStorage.setItem('dunedash.runs', String(runs));
-  const isBest = sc > best; if (isBest) { best = sc; localStorage.setItem('dunedash.best', String(best)); }
-  $('best').textContent = String(best);
+  meta.deposit(w.gems);
+  let isBest: boolean;
+  if (daily) isBest = meta.recordDaily(dayKey, sc);
+  else { isBest = sc > best; if (isBest) { best = sc; localStorage.setItem('dunedash.best', String(best)); } }
+  const shownBest = daily ? meta.dailyBest(dayKey) : best;
+  $('best').textContent = String(shownBest);
   setTimeout(() => {
     if (phase !== 'dead') return;
-    $('over-title').textContent = isBest && sc > 0 ? 'New best!' : ['Tripped!', 'Ouch!', 'Sandy landing.'][runs % 3];
+    $('over-title').textContent = isBest && sc > 0 ? (daily ? 'New daily best!' : 'New best!') : ['Tripped!', 'Ouch!', 'Sandy landing.'][runs % 3];
     $('over-score').textContent = String(sc);
-    $('over-text').textContent = isBest ? 'You beat your record.' : `${w.gems} gem${w.gems === 1 ? '' : 's'} · Best: ${best} · top speed ×${(w.speed / G.SPEED0).toFixed(1)}`;
+    $('over-text').textContent = (isBest ? 'You beat your record.' : `${daily ? 'Daily best' : 'Best'}: ${shownBest} · top speed ×${(w.speed / G.SPEED0).toFixed(1)}`) + ` · +${w.gems} gem${w.gems === 1 ? '' : 's'} banked (${meta.bank})`;
+    $('again-btn').textContent = daily ? 'Run daily again' : 'Run again';
     show('over');
   }, 650);
 }
@@ -276,15 +302,31 @@ function pause(on: boolean) {
   if (on && phase === 'play') { phase = 'pause'; refreshPause(); show('pause'); }
   else if (!on && phase === 'pause') { hide('pause'); phase = 'play'; last = performance.now(); acc = 0; }
 }
-function toMenu() { ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
-function refreshRecords() { $('records').textContent = best ? `Best ${best} · ${runs} run${runs === 1 ? '' : 's'}` : 'No runs yet. Beat 100 to see the dunes change.'; }
+function toMenu() { daily = false; ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
+function refreshSkins() {
+  skin = meta.selected; $('bank').textContent = `${meta.bank} gems banked`;
+  const row = $('skins'); row.textContent = '';
+  for (const k of SKINS) {
+    const owned = meta.owned(k.id), b = document.createElement('button');
+    b.type = 'button'; b.className = 'skin'; b.dataset.id = k.id; b.setAttribute('aria-pressed', String(owned && skin.id === k.id));
+    const sw = document.createElement('i'); sw.style.background = `linear-gradient(135deg, ${k.fur} 50%, ${k.scarf ?? '#5ff0d0'} 50%)`;
+    const nm = document.createElement('span'); nm.textContent = k.name;
+    const st = document.createElement('small');
+    st.textContent = owned ? (skin.id === k.id ? 'Selected' : 'Owned') : k.lifetime !== undefined ? `Bank ${k.lifetime} lifetime` : `${k.cost} gems`;
+    if (!owned && !meta.canBuy(k.id)) b.classList.add('locked');
+    b.append(sw, nm, st);
+    b.onclick = () => { if (!owned) { if (meta.buy(k.id)) { meta.select(k.id); A.sfx('gem', 3); } } else meta.select(k.id); refreshSkins(); };
+    row.append(b);
+  }
+}
+function refreshRecords() { refreshSkins(); const db = meta.dailyBest(todayKey()); $('daily-best').textContent = db ? `Today's best ${db}` : 'Same course for everyone today'; $('records').textContent = best ? `Best ${best} · ${runs} run${runs === 1 ? '' : 's'}` : 'No runs yet. Beat 100 to see the dunes change.'; }
 function refreshPause() {
   const p = A.getPrefs();
   $('music-btn').setAttribute('aria-pressed', String(p.music)); $('sfx-btn').setAttribute('aria-pressed', String(p.sfx));
 }
 function pressJump() { jumpHeld = true; jumpBuf = 0.12; }
 
-$('play-btn').onclick = begin; $('again-btn').onclick = () => { if (performance.now() - deadAt > 500) begin(); };
+$('play-btn').onclick = () => begin(); $('daily-btn').onclick = () => begin(true); $('again-btn').onclick = () => { if (performance.now() - deadAt > 500) begin(daily); };
 $('over-menu').onclick = toMenu; $('quit-btn').onclick = toMenu;
 $('pause-btn').onclick = () => pause(true); $('resume-btn').onclick = () => pause(false);
 $('mute-btn').onclick = () => { const on = !(A.getPrefs().music || A.getPrefs().sfx); A.setMusic(on); A.setSfx(on); $('mute-btn').classList.toggle('off', !on); };
@@ -297,7 +339,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) {
     e.preventDefault();
     if (phase === 'ready') begin();
-    else if (phase === 'dead') { if (performance.now() - deadAt > 500 && !$('over').hidden) begin(); }
+    else if (phase === 'dead') { if (performance.now() - deadAt > 500 && !$('over').hidden) begin(daily); }
     else if (phase === 'play') { A.unlock(); pressJump(); }
     else if (phase === 'pause' && e.code === 'Enter') pause(false);
   } else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); duckKey = true; }
@@ -326,7 +368,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 // ---------- boot ----------
 w.obs = []; w.gap = 1e9; refreshRecords(); $('best').textContent = String(best);
 (window as unknown as Record<string, unknown>).__dd = {
-  get world() { return w; }, get phase() { return phase; }, hooks, G, begin,
+  get world() { return w; }, get phase() { return phase; }, hooks, G, begin, meta, get daily() { return daily; },
   /** Test helper: act on the next obstacle like a careful player. */
   autoplay: (on: boolean) => { clearInterval(ap); if (on) ap = window.setInterval(() => {
     if (phase !== 'play') return;

@@ -16,7 +16,8 @@
     <canvas id="cv" aria-label="Dune Dash game"></canvas>
     <header class="hud" id="hud" hidden>
       <div class="score"><small>Score</small><b id="score">0</b></div>
-      <div class="score"><small>Best</small><b id="best">0</b></div>
+      <div class="score"><small id="best-l">Best</small><b id="best">0</b></div>
+      <div class="ring" id="mag-ring" hidden title="Magnet" aria-label="Magnet time left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8a7 7 0 0 1 14 0v8h-4v-8a3 3 0 0 0-6 0v8z" fill="#ff5a78"/><path d="M5 17h4v3H5zM15 17h4v3h-4z" fill="#f4ecff"/></svg></div>
       <div class="spacer"></div>
       <button class="pill" id="pause-btn" type="button" aria-label="Pause">❚❚</button>
       <button class="pill" id="mute-btn" type="button" aria-label="Sound">♪</button>
@@ -28,10 +29,12 @@
         <h1 class="logo">Dune<span>Dash</span></h1>
         <p class="tag">Run with Ember across the moonlit dunes.</p>
         <button class="btn primary" id="play-btn" type="button">Run</button>
+        <button class="btn daily" id="daily-btn" type="button">Daily run <small id="daily-best"></small></button>
+        <div class="wardrobe"><p class="bank" id="bank"></p><div class="skins" id="skins"></div></div>
         <ul class="how">
           <li><b>Space</b>, <b>↑</b> or <b>tap</b>: jump (hold for height)</li>
           <li><b>↓</b> or <b>hold the lower edge</b>: duck under bats</li>
-          <li>Grab <b>gems</b> for +10. A <b>shield bubble</b> saves you from one crash.</li>
+          <li>Grab <b>gems</b> for +10. A <b>shield bubble</b> saves you from one crash. A <b>magnet</b> (after 400) pulls gems in for 6s.</li>
           <li>The dunes get faster. Don't stop.</li>
         </ul>
         <p class="records" id="records"></p>
