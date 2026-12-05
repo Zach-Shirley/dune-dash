@@ -44,3 +44,7 @@ Vite and TypeScript with no runtime dependencies. `src/game.ts` is a pure fixed-
 - The best score is stored per device (localStorage). There's no online leaderboard.
 
 All rights reserved; source is public to read.
+
+## New in this version
+
+Gems (+10 each) float over obstacles; a shield bubble absorbs one crash.

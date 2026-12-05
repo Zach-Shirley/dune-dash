@@ -47,7 +47,7 @@ function swish(bus: GainNode, t: number, vol: number, dur: number, f0: number, f
   n.connect(f).connect(g).connect(bus); n.start(t); n.stop(t + dur + 0.05);
 }
 
-export type Sfx = 'jump' | 'land' | 'duck' | 'die' | 'ding' | 'click';
+export type Sfx = 'jump' | 'land' | 'duck' | 'die' | 'ding' | 'click' | 'gem' | 'shield' | 'pop';
 export function sfx(kind: Sfx, n = 0) {
   const c = ctx; if (!c || !prefs.sfx) return; // audio only starts after the first tap or key
   const t = c.currentTime + 0.003;
@@ -56,6 +56,9 @@ export function sfx(kind: Sfx, n = 0) {
       const g = c.createGain(); env(g, t, 0.16, 0.005, 0.18); o.connect(g).connect(sfxBus); o.start(t); o.stop(t + 0.25); swish(sfxBus, t, 0.06, 0.1, 2500, 5000); break; }
     case 'land': swish(sfxBus, t, 0.12, 0.08, 500, 180); break;
     case 'duck': swish(sfxBus, t, 0.1, 0.1, 3000, 700); break;
+    case 'gem': keys(sfxBus, t, 96 + (n % 5) * 2, 0.09, 0.35); break;
+    case 'shield': keys(sfxBus, t, 79, 0.1, 0.5); keys(sfxBus, t + 0.06, 86, 0.1, 0.5); keys(sfxBus, t + 0.12, 91, 0.1, 0.7); break;
+    case 'pop': swish(sfxBus, t, 0.2, 0.25, 4000, 300); keys(sfxBus, t, 67, 0.12, 0.3); break;
     case 'click': keys(sfxBus, t, 84, 0.07, 0.18); break;
     case 'ding': keys(sfxBus, t, 84 + (n % 4) * 2, 0.12, 0.7); keys(sfxBus, t + 0.07, 91 + (n % 4) * 2, 0.08, 0.6); break;
     case 'die': { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.5);
@@ -68,7 +71,7 @@ export function setMusicSpeed(x: number) { tempo = x; }
 let timer = 0, step = 0, nextTime = 0;
 let tempo = 1;
 const BASE_STEP = 60 / 116 / 2;
-// Driving night-desert loop: pulsing bass, a bright arpeggio and a hi-hat. Dm – Bb – F – C, eight eighth-notes per bar.
+// Driving night-desert loop: pulsing bass, a bright arpeggio and a hi-hat. Dm ï¿½ Bb ï¿½ F ï¿½ C, eight eighth-notes per bar.
 const ROOTS = [38, 34, 41, 36];
 const ARP = [[0, 7, 12, 15, 12, 7, 12, 19], [0, 7, 10, 14, 10, 7, 10, 19], [0, 7, 12, 16, 12, 7, 12, 19], [0, 7, 12, 16, 12, 7, 12, 14]];
 function scheduleStep(t: number, s: number) {

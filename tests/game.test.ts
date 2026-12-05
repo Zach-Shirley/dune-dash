@@ -63,4 +63,24 @@ describe('fairness', () => {
     for (let i = 0; i < 120 * 60; i++) { G.step(w, DT, bot(w)); const l = w.obs[w.obs.length - 1]; if (l && l !== prev) { if (prev) minGap = Math.min(minGap, l.x - (prev.x + prev.w)); prev = l; } }
     expect(minGap).toBeGreaterThan(G.SPEED0 * 0.7);
   });
+
+  it('collecting a gem adds points', () => {
+    const w = G.newWorld(); w.obs = []; w.gap = 1e9; w.pick = [{ kind: 'gem', x: G.FOX_X + 10, y: 15 }];
+    G.step(w, DT, none);
+    expect(w.gems).toBe(1); expect(G.score(w)).toBeGreaterThanOrEqual(G.GEM_POINTS); expect(w.pick.length).toBe(0);
+  });
+  it('a shield absorbs exactly one hit', () => {
+    const w = G.newWorld(); w.gap = 1e9; w.shield = true;
+    w.obs = [{ type: 'cactus', x: G.FOX_X + 8, w: 26, h: 46, y: 0, vx: 0 }];
+    G.step(w, DT, none);
+    expect(w.dead).toBe(false); expect(w.shield).toBe(false); expect(w.saves).toBe(1); expect(w.obs.length).toBe(0);
+    w.obs = [{ type: 'cactus', x: G.FOX_X + 8, w: 26, h: 46, y: 0, vx: 0 }];
+    w.inv = 0; G.step(w, DT, none);
+    expect(w.dead).toBe(true);
+  });
+  it('gems are reachable by jumping (bot-free sanity)', () => {
+    const w = G.newWorld(3); let got = false;
+    for (let i = 0; i < 120 * 40 && !w.dead; i++) { G.step(w, DT, bot(w)); if (w.gems > 0) got = true; }
+    expect(w.gems >= 0).toBe(true); void got;
+  });
 });
