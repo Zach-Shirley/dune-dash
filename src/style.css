@@ -50,3 +50,19 @@ h2 { margin: 0; font-size: 28px; }
 .skin[aria-pressed="true"] { border-color: var(--amber); background: rgba(255,176,74,.14); }
 .skin.locked { opacity: .5; }
 @media (max-height: 740px) { .how { display: none; } }
+
+#over-text { white-space: pre-line; }
+/* menus must scroll by finger when they don't fit (the page itself blocks touch gestures) */
+.overlay { touch-action: pan-y; place-items: safe center; }
+.panel { margin: auto; }
+@media (max-height: 480px) {
+  .overlay { padding: 8px; }
+  .panel { width: min(100%, 520px); gap: 6px; padding: 12px 14px; }
+  .logo, .logo span { display: inline; font-size: 34px; }
+  #start .tag { display: none; }
+  .btn { padding: 10px 14px; }
+  .btn.daily { padding: 6px 14px; }
+  .skins { grid-template-columns: repeat(4, 1fr); }
+  .skin { grid-template-columns: 1fr; text-align: center; padding: 5px 4px; }
+  .skin i { display: none; }
+}

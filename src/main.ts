@@ -25,7 +25,8 @@ function resize() {
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  S = Math.max(Math.min(H / 340, W / 520), W / G.WORLD_W);
+  // at least 620 world units across, so a narrow phone still sees obstacles coming
+  S = Math.max(Math.min(H / 340, W / 620), W / G.WORLD_W);
   GY = H * 0.74;
 }
 addEventListener('resize', resize); resize();
@@ -293,7 +294,7 @@ function die() {
     if (phase !== 'dead') return;
     $('over-title').textContent = isBest && sc > 0 ? (daily ? 'New daily best!' : 'New best!') : ['Tripped!', 'Ouch!', 'Sandy landing.'][runs % 3];
     $('over-score').textContent = String(sc);
-    $('over-text').textContent = (isBest ? 'You beat your record.' : `${daily ? 'Daily best' : 'Best'}: ${shownBest} · top speed ×${(w.speed / G.SPEED0).toFixed(1)}`) + ` · +${w.gems} gem${w.gems === 1 ? '' : 's'} banked (${meta.bank})`;
+    $('over-text').textContent = (isBest ? 'You beat your record.' : `${daily ? 'Daily best' : 'Best'}: ${shownBest} · top speed ×${(w.speed / G.SPEED0).toFixed(1)}`) + (w.gems ? `\n+${w.gems} gem${w.gems === 1 ? '' : 's'} · ${meta.bank} banked` : '');
     $('again-btn').textContent = daily ? 'Run daily again' : 'Run again';
     show('over');
   }, 650);

@@ -4,6 +4,7 @@ export const GRAVITY = 2500;
 export const JUMP_V = 800;
 export const SPEED0 = 300;
 export const SPEED_MAX = 800;
+export const RUNWAY = 300;          // distance run before the first obstacle appears
 export const WORLD_W = 760;       // distance at which obstacles spawn, in world units
 
 export type ObsType = 'cactus' | 'cactus2' | 'tall' | 'weed' | 'bat' | 'spikes' | 'boulder';
@@ -96,7 +97,8 @@ export function step(w: World, dt: number, inp: Input) {
   w.obs = w.obs.filter(o => o.x + o.w > -60);
   const last = w.obs[w.obs.length - 1];
   const rnd = makeRng(w.seed + Math.floor(w.dist) * 7 + w.obs.length);
-  if (!last || last.x < WORLD_W - w.gap) spawn(w, rnd);
+  // a short clear runway at the start so the first obstacle isn't on top of a new player
+  if (w.dist > RUNWAY && (!last || last.x < WORLD_W - w.gap)) spawn(w, rnd);
   const box = foxBox(f);
   // magnet: pull nearby gems toward the fox
   w.magnet = Math.max(0, w.magnet - dt);
