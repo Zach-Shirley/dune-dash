@@ -365,6 +365,8 @@ const release = (e: PointerEvent) => {
 };
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+// Clicking into another window pauses too. Any held key or touch is let go, because its keyup will go to the other window.
+addEventListener('blur', () => { jumpHeld = false; duckKey = false; duckTouch = false; ptrs.clear(); pause(true); });
 
 // ---------- boot ----------
 w.obs = []; w.gap = 1e9; refreshRecords(); $('best').textContent = String(best);
