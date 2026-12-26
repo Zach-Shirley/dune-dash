@@ -2,6 +2,7 @@ import './style.css';
 import * as G from './game';
 import * as A from './audio';
 import { Meta, SKINS, dailySeed, todayKey, type Skin } from './meta';
+import { store } from './store';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
@@ -10,10 +11,10 @@ const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
 let w = G.newWorld(Math.floor(Math.random() * 1e6));
 type Phase = 'ready' | 'play' | 'dead' | 'pause';
 let phase: Phase = 'ready';
-let best = Number(localStorage.getItem('dunedash.best') || 0), runs = Number(localStorage.getItem('dunedash.runs') || 0);
+let best = Number(store.getItem('dunedash.best') || 0), runs = Number(store.getItem('dunedash.runs') || 0);
 let jumpHeld = false, duckKey = false, duckTouch = false, jumpBuf = 0, deadAt = 0, flash = 0, lastMilestone = 0, wasGrounded = true, wasDuck = false;
 const hooks = { invincible: false };
-const meta = new Meta(localStorage);
+const meta = new Meta(store);
 let daily = false, dayKey = todayKey(), skin: Skin = meta.selected, seenMagnet = 0;
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; c: string }
 let parts: Part[] = [];
@@ -281,13 +282,18 @@ function begin(isDaily = false) {
   A.unlock(); A.sfx('click');
   setTimeout(() => $('touch').hidden = true, 6000);
 }
-function die() {
-  phase = 'dead'; deadAt = performance.now(); A.sfx('die');
-  const sc = G.score(w); runs++; localStorage.setItem('dunedash.runs', String(runs));
+/** Saves the score and gems of the run that just ended. Call once per run. */
+function saveRun() {
+  const sc = G.score(w); runs++; store.setItem('dunedash.runs', String(runs));
   meta.deposit(w.gems);
   let isBest: boolean;
   if (daily) isBest = meta.recordDaily(dayKey, sc);
-  else { isBest = sc > best; if (isBest) { best = sc; localStorage.setItem('dunedash.best', String(best)); } }
+  else { isBest = sc > best; if (isBest) { best = sc; store.setItem('dunedash.best', String(best)); } }
+  return { sc, isBest };
+}
+function die() {
+  phase = 'dead'; deadAt = performance.now(); A.sfx('die');
+  const { sc, isBest } = saveRun();
   const shownBest = daily ? meta.dailyBest(dayKey) : best;
   $('best').textContent = String(shownBest);
   setTimeout(() => {
@@ -303,7 +309,7 @@ function pause(on: boolean) {
   if (on && phase === 'play') { phase = 'pause'; refreshPause(); show('pause'); }
   else if (!on && phase === 'pause') { hide('pause'); phase = 'play'; last = performance.now(); acc = 0; }
 }
-function toMenu() { daily = false; ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
+function toMenu() { if (phase === 'pause') saveRun(); daily = false; ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
 function refreshSkins() {
   skin = meta.selected; $('bank').textContent = `${meta.bank} gems banked`;
   const row = $('skins'); row.textContent = '';
@@ -334,9 +340,14 @@ $('mute-btn').onclick = () => { const on = !(A.getPrefs().music || A.getPrefs().
 $('music-btn').onclick = () => { A.setMusic(!A.getPrefs().music); refreshPause(); };
 $('sfx-btn').onclick = () => { A.setSfx(!A.getPrefs().sfx); refreshPause(); };
 
+let tabbed = false;   // moving between buttons with Tab, not the mouse (:focus-visible also matches a clicked button once a key is pressed)
+addEventListener('pointerdown', () => { tabbed = false; }, true);
 addEventListener('keydown', e => {
   if (e.repeat && ['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (phase === 'play' || phase === 'pause') pause(phase === 'play'); return; }
+  if (e.code === 'Tab') tabbed = true;
+  // a button reached with Tab does its own job (during a run these keys always jump)
+  if (tabbed && phase !== 'play' && ['Space', 'Enter'].includes(e.code) && e.target instanceof Element && e.target.matches('.overlay button')) return;
   if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) {
     e.preventDefault();
     if (phase === 'ready') begin();
