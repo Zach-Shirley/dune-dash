@@ -12,6 +12,8 @@ An endless runner under a giant moon. You are Ember, a little fennec fox with a 
 
 - **Jump**: Space, ↑, W, or tap. Hold for a high jump, release early for a short hop. A jump pressed a hair before landing still counts.
 - **Duck**: ↓ or S, or hold the lower edge of the screen on touch. Ducking in the air makes you fall faster.
+- **Ruins**: now and then the path splits, with a signpost to show what each way holds. Hold jump to land on the **high road**: gems, spikes to jump, and a **feather** at the end. Stay on the **low road** and duck the bats: a shield every other time, gems the rest. You can change your mind part way.
+- A **feather** is one extra jump in mid-air. You can carry three.
 - Speed ramps up with distance and levels off at about 2.7 times the start speed. Your best score is saved.
 - Esc or P pauses. The game also pauses if you switch tabs.
 
@@ -33,7 +35,7 @@ Vite and TypeScript with no runtime dependencies. `src/game.ts` is a pure fixed-
 
 ## Verification
 
-- `npm test`: physics tests (jump height, short hop, speed curve, collisions, ducking under a bat, determinism) and fairness tests: a timing bot plays six seeds for 90 simulated seconds each and must never die, and gaps between obstacles must always leave room to land.
+- `npm test`: physics tests (jump height, short hop, speed curve, collisions, ducking under a bat, determinism) and fairness tests: a timing bot plays six seeds for 90 simulated seconds each and must never die, and gaps between obstacles must always leave room to land. In the ruins, scripted runners take the high road and the low road on 25 courses each without a scratch, and dropping through any gap never lands on an obstacle.
 - Headless Chromium (Playwright) `scripts/smoke.mjs`: starting a run, a keyboard jump, an autoplay run that reaches high speed, death and the game-over screen, restart, pause, 375×667 and 812×375 layouts with no sideways scroll, and an offline reload. No console errors.
 - A separate AI agent play-tested the live site in a browser.
 - Not tested: real iOS and Android devices, and how the music sounds on phone speakers.

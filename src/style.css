@@ -66,3 +66,8 @@ h2 { margin: 0; font-size: 28px; }
   .skin { grid-template-columns: 1fr; text-align: center; padding: 5px 4px; }
   .skin i { display: none; }
 }
+
+.feathers { display: flex; gap: 2px; padding: 7px 10px; border-radius: 16px; background: rgba(20,10,48,.6); }
+.feathers[hidden], .tell[hidden] { display: none; }
+.feathers svg { width: 24px; height: 24px; display: block; }
+.tell { position: fixed; z-index: 2; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 58px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); padding: 9px 18px; border-radius: 18px; text-align: center; font-weight: 800; font-size: 16px; line-height: 1.25; color: #2a1200; background: var(--amber2); pointer-events: none; }

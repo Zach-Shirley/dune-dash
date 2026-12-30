@@ -18,10 +18,12 @@
       <div class="score"><small>Score</small><b id="score">0</b></div>
       <div class="score"><small id="best-l">Best</small><b id="best">0</b></div>
       <div class="ring" id="mag-ring" hidden title="Magnet" aria-label="Magnet time left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8a7 7 0 0 1 14 0v8h-4v-8a3 3 0 0 0-6 0v8z" fill="#ff5a78"/><path d="M5 17h4v3H5zM15 17h4v3h-4z" fill="#f4ecff"/></svg></div>
+      <div class="feathers" id="feathers" role="img" hidden></div>
       <div class="spacer"></div>
       <button class="pill" id="pause-btn" type="button" aria-label="Pause">❚❚</button>
       <button class="pill" id="mute-btn" type="button" aria-label="Sound">♪</button>
     </header>
+    <div class="tell" id="tell" role="status" hidden></div>
     <div class="touch" id="touch" hidden><span>TAP · jump</span><span>HOLD LOWER EDGE · duck</span></div>
 
     <section class="overlay" id="start">
@@ -35,6 +37,7 @@
           <li><b>Space</b>, <b>↑</b> or <b>tap</b>: jump (hold for height)</li>
           <li><b>↓</b> or <b>hold the lower edge</b>: duck under bats</li>
           <li>Grab <b>gems</b> for +10. A <b>shield bubble</b> saves you from one crash. A <b>magnet</b> (after 400) pulls gems in for 6s.</li>
+          <li>At the <b>ruins</b>, hold jump for the high road (gems and a <b>feather</b>), or stay low and duck (a shield). Each feather is one extra jump in the air.</li>
           <li>The dunes get faster. Don't stop.</li>
         </ul>
         <p class="records" id="records"></p>

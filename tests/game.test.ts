@@ -16,6 +16,17 @@ function bot(w: G.World): G.Input {
   return { jumpPressed: go, jumpHeld: true, duck: false };
 }
 
+/** Takes the high road: long jumps onto and between slabs, and the usual timing on the ground. */
+function highBot(w: G.World): G.Input {
+  const at = w.slabs.find(s => s.y === w.fox.y && w.fox.grounded && s.x < G.FOX_X + 29 && s.x + s.w > G.FOX_X + 5);
+  const sp = w.high.find(o => at && o.y === at.y && o.x + o.w > G.FOX_X);
+  if (sp && sp.x - (G.FOX_X + 29) < w.speed * 0.15) return { jumpPressed: true, jumpHeld: true, duck: false };
+  if (at) return { jumpPressed: !at.last && at.x + at.w - (G.FOX_X + 5) < w.speed * 0.05, jumpHeld: true, duck: false };
+  if (!w.fox.grounded && w.slabs.some(s => s.x < G.FOX_X + 200 && s.x + s.w > G.FOX_X - 300)) return { jumpPressed: false, jumpHeld: true, duck: false };
+  const first = w.slabs.find(s => s.first);
+  if (first && w.fox.grounded && first.x > G.FOX_X && first.x - (G.FOX_X + 29) < w.speed * 0.2) return { jumpPressed: true, jumpHeld: true, duck: false };
+  return bot(w);
+}
 describe('runner physics', () => {
   it('a jump goes up, peaks near 128 units and lands', () => {
     const w = G.newWorld(); w.obs = []; w.gap = 1e9;
@@ -53,14 +64,14 @@ describe('fairness', () => {
   for (const seed of [1, 2, 3, 42, 99, 1234]) {
     it(`a timing bot clears 90 seconds on seed ${seed}`, () => {
       const w = G.newWorld(seed);
-      for (let i = 0; i < 120 * 90 && !w.dead; i++) G.step(w, DT, bot(w));
+      for (let i = 0; i < 120 * 90 && !w.dead; i++) G.step(w, DT, highBot(w));
       expect(w.dead).toBe(false);
       expect(G.score(w)).toBeGreaterThan(1500);
     });
   }
   it('obstacle gaps always leave room to land', () => {
     const w = G.newWorld(7); let minGap = Infinity, prev: G.Obs | null = null;
-    for (let i = 0; i < 120 * 60; i++) { G.step(w, DT, bot(w)); const l = w.obs[w.obs.length - 1]; if (l && l !== prev) { if (prev) minGap = Math.min(minGap, l.x - (prev.x + prev.w)); prev = l; } }
+    for (let i = 0; i < 120 * 60; i++) { G.step(w, DT, highBot(w)); const l = w.obs[w.obs.length - 1]; if (l && l !== prev) { if (prev) minGap = Math.min(minGap, l.x - (prev.x + prev.w)); prev = l; } }
     expect(minGap).toBeGreaterThan(G.SPEED0 * 0.7);
   });
 
@@ -113,7 +124,7 @@ describe('magnet', () => {
   it('never spawns before the score threshold, and does spawn later', () => {
     const early = G.newWorld(11); let seenEarly = false, seenLate = false;
     for (let i = 0; i < 120 * 120 && !early.dead; i++) {
-      G.step(early, DT, bot(early));
+      G.step(early, DT, highBot(early));
       if (early.pick.some(p => p.kind === 'magnet')) { if (G.score(early) < G.MAGNET_MIN_SCORE) seenEarly = true; else seenLate = true; }
     }
     expect(seenEarly).toBe(false); expect(seenLate).toBe(true);
@@ -122,5 +133,71 @@ describe('magnet', () => {
     const a = G.newWorld(5), b = G.newWorld(5);
     for (let i = 0; i < 4000; i++) { G.step(a, DT, bot(a)); G.step(b, DT, bot(b)); if (i === 1000) b.magnet = 6; }
     expect(a.obs).toEqual(b.obs);
+  });
+});
+
+/** Stays low: under the slabs every jump is a short hop. */
+function lowBot(w: G.World): G.Input {
+  const under = w.slabs.some(s => s.x < G.FOX_X + w.speed * 0.7 && s.x + s.w > G.FOX_X);
+  if (!under) return bot(w);
+  const o = w.obs.filter(q => q.x + q.w > G.FOX_X).sort((a, b) => a.x - b.x)[0];
+  if (!o) return none;
+  const rel = w.speed + o.vx, d = o.x - (G.FOX_X + 29);
+  if (o.type === 'bat') return { ...none, duck: d < rel * 0.5 && o.x + o.w > G.FOX_X - 10 };
+  return { jumpPressed: w.fox.grounded && d > 0 && d < rel * 0.06, jumpHeld: false, duck: false };
+}
+
+describe('the ruins', () => {
+  it('spikes on a slab only catch a fox that is up there', () => {
+    const mk = (up: boolean) => { const w = G.newWorld(); w.gap = 1e9; w.nextRuins = 1e9; w.fox.y = 106; w.up = up; w.fox.grounded = false; w.fox.vy = 300; w.high = [{ type: 'spikes', x: G.FOX_X, w: 40, h: 22, y: 104, vx: 0 }]; G.step(w, DT, none); return w.dead; };
+    expect(mk(false)).toBe(false); expect(mk(true)).toBe(true);
+  });
+  const play = (seed: number, who: (w: G.World) => G.Input, secs = 120) => {
+    const w = G.newWorld(seed); let top = 0, shields = 0, had = false, sets = 0, prev = 0;
+    for (let i = 0; i < 120 * secs && !w.dead; i++) { G.step(w, DT, who(w)); if (w.fox.grounded) top = Math.max(top, w.fox.y); if (w.shield && !had) shields++; had = w.shield; if (w.slabs.length && !prev) sets++; prev = w.slabs.length; }
+    return { w, top, shields, sets };
+  };
+  it('the high road gives feathers and more gems than the low road, which gives shields', () => {
+    let high = 0, low = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const h = play(seed, highBot), l = play(seed, lowBot);
+      expect(h.w.feathers, `seed ${seed}`).toBe(G.FEATHER_MAX); expect(h.sets).toBeGreaterThan(3);
+      expect(l.w.feathers, `seed ${seed}`).toBe(0); expect(l.top, `seed ${seed}`).toBe(0); expect(l.shields).toBeGreaterThan(0);
+      high += h.w.gems; low += l.w.gems;
+    }
+    expect(high).toBeGreaterThan(low);
+  });
+  it('both roads can be run without a scratch', () => {
+    for (let seed = 1; seed <= 25; seed++) for (const who of [highBot, lowBot]) {
+      const { w } = play(seed, who);
+      expect(w.dead, `seed ${seed} ${who.name}`).toBe(false); expect(w.saves, `seed ${seed} ${who.name}`).toBe(0);
+    }
+  }, 60000);
+  it('dropping through any gap, or off the end, never lands on an obstacle', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const w = G.newWorld(seed); let from: G.Slab | null = null, falls = 0;
+      for (let i = 0; i < 120 * 120; i++) {
+        const on = w.slabs.find(s => s.y === w.fox.y && w.fox.grounded && s.x < G.FOX_X + 29 && s.x + s.w > G.FOX_X + 5) ?? null;
+        if (on) from = on;
+        const jumping = w.fox.vy > 0 || w.high.some(o => on && o.y === on.y && o.x + o.w > G.FOX_X && o.x < G.FOX_X + 40 + w.speed * 0.15);
+        G.step(w, DT, (on || from && !w.fox.grounded) && !jumping ? { ...none, jumpHeld: true } : highBot(w));
+        if (from && w.fox.grounded && w.fox.y === 0) { from = null; falls++; }
+        if (w.dead || w.saves) break;
+      }
+      expect(w.dead || w.saves > 0, `seed ${seed} at ${Math.floor(w.dist)}`).toBe(false);
+      expect(falls).toBeGreaterThan(3);
+    }
+  }, 60000);
+  it('a feather is one extra jump, and only in the air', () => {
+    const w = G.newWorld(); w.gap = 1e9; w.nextRuins = 1e9; w.feathers = 1;
+    const jump = { ...none, jumpPressed: true, jumpHeld: true };
+    G.step(w, DT, jump); expect(w.feathers).toBe(1);
+    for (let i = 0; i < 40; i++) G.step(w, DT, { ...none, jumpHeld: true });
+    G.step(w, DT, jump); expect(w.feathers).toBe(0); expect(w.fox.vy).toBeGreaterThan(600);
+    const v = w.fox.vy; G.step(w, DT, jump); expect(w.fox.vy).toBeLessThan(v);
+  });
+  it('a short hop goes under, a held jump lands on top', () => {
+    const run = (hold: boolean) => { const w = G.newWorld(); w.gap = 1e9; w.nextRuins = 1e9; w.slabs = [{ x: 60, w: 2000, y: 104, first: true, last: true }]; G.step(w, DT, { ...none, jumpPressed: true, jumpHeld: true }); for (let i = 0; i < 120; i++) G.step(w, DT, { ...none, jumpHeld: hold }); return w.fox.y; };
+    expect(run(true)).toBe(104); expect(run(false)).toBe(0);
   });
 });

@@ -20,7 +20,7 @@ interface Part { x: number; y: number; vx: number; vy: number; life: number; max
 let parts: Part[] = [];
 
 // ---------- layout ----------
-let W = 0, H = 0, S = 1, GY = 0;
+let W = 0, H = 0, S = 1, GY = 0, cam = 0;   // cam: how far the view has tilted up to follow the fox
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
@@ -104,7 +104,7 @@ function drawObstacle(o: G.Obs) {
   } else if (o.type === 'spikes') {
     ctx.fillStyle = '#1a0f33'; ctx.strokeStyle = p.glow + 'cc'; ctx.lineWidth = 2;
     const n = 5, sw = wd / n;
-    for (let k = 0; k < n; k++) { const hh = h * (k % 2 ? 0.75 : 1); ctx.beginPath(); ctx.moveTo(x + k * sw, GY); ctx.lineTo(x + k * sw + sw / 2, GY - hh); ctx.lineTo(x + (k + 1) * sw, GY); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (let k = 0; k < n; k++) { const hh = h * (k % 2 ? 0.75 : 1); ctx.beginPath(); ctx.moveTo(x + k * sw, y); ctx.lineTo(x + k * sw + sw / 2, y - hh); ctx.lineTo(x + (k + 1) * sw, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   } else if (o.type === 'boulder') {
     const r = h / 2; ctx.translate(x + r, y - r); ctx.rotate(-w.t * 3);
     ctx.fillStyle = '#2a2342'; ctx.strokeStyle = p.glow + 'aa'; ctx.lineWidth = 2;
@@ -168,12 +168,51 @@ function drawFox() {
   else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(26, -37, 3.2, 0, 6.3); ctx.fill(); ctx.fillStyle = '#2a1200'; ctx.beginPath(); ctx.arc(27, -37, 1.7, 0, 6.3); ctx.fill(); }
   ctx.restore();
 }
+function drawRuins() {
+  const p = pal(w.dist), stone = mix(p.near, '#d9b27a', 0.45), dark = mix(p.near, '#000000', 0.25), lit = mix(stone, p.moon, 0.45);
+  for (const s of w.slabs) {
+    const x = px(s.x), y = GY - px(s.y), wd = px(s.w), th = px(15);
+    if (x > W + 20 || x + wd < -20) continue;
+    // pillars stand behind the runner, dim enough to see obstacles in front of them
+    const n = Math.max(2, Math.round(s.w / 130));
+    for (let i = 0; i < n; i++) { const cx = x + wd * (i + 0.5) / n; ctx.fillStyle = dark; ctx.globalAlpha = 0.55; ctx.fillRect(cx - px(8), y + th, px(16), GY - y - th); ctx.fillRect(cx - px(12), y + th, px(24), px(7)); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = stone; ctx.beginPath(); ctx.roundRect(x, y, wd, th, px(4)); ctx.fill();
+    ctx.fillStyle = lit; ctx.beginPath(); ctx.roundRect(x, y, wd, px(4), px(2)); ctx.fill();
+    ctx.strokeStyle = dark; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 1; k * 44 < s.w; k++) { ctx.moveTo(x + px(k * 44), y + px(4)); ctx.lineTo(x + px(k * 44), y + th); } ctx.stroke(); ctx.globalAlpha = 1;
+    if (s.first) signpost(x - w.speed * 0.3 * S, s);
+  }
+}
+/** The sign at the fork: up for a feather, low for the shield (or gems). */
+function signpost(x: number, s: G.Slab) {
+  const low = w.pick.find(q => q.y === 26 && q.x > s.x)?.kind ?? 'gem';
+  ctx.fillStyle = '#7a4a26'; ctx.fillRect(x - px(3), GY - px(92), px(6), px(92));
+  const board = (y: number, up: boolean) => {
+    ctx.save(); ctx.translate(x, GY - px(y)); ctx.rotate(up ? -0.32 : 0.04);
+    ctx.fillStyle = '#c98d4e'; ctx.strokeStyle = '#5a3216'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(px(-24), px(-13)); ctx.lineTo(px(24), px(-13)); ctx.lineTo(px(38), 0); ctx.lineTo(px(24), px(13)); ctx.lineTo(px(-24), px(13)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (up) feather(0, 0, px(11)); else if (low === 'shield') badge(0, 0, px(10)); else { ctx.fillStyle = '#5fe8d2'; ctx.beginPath(); ctx.moveTo(0, px(-9)); ctx.lineTo(px(7), 0); ctx.lineTo(0, px(9)); ctx.lineTo(px(-7), 0); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  };
+  board(82, true); board(48, false);
+}
+function badge(x: number, y: number, r: number) {
+  ctx.fillStyle = '#e4f3ff'; ctx.strokeStyle = '#3f7fc0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.8, y - r * 0.55); ctx.lineTo(x + r * 0.6, y + r * 0.5); ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.6, y + r * 0.5); ctx.lineTo(x - r * 0.8, y - r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function feather(x: number, y: number, r: number) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(0.6);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0, -r * 1.2); ctx.quadraticCurveTo(r * 0.75, -r * 0.3, 0, r * 0.75); ctx.quadraticCurveTo(-r * 0.75, -r * 0.3, 0, -r * 1.2); ctx.fill();
+  ctx.fillStyle = '#ffd28a'; ctx.beginPath(); ctx.moveTo(0, -r * 1.2); ctx.quadraticCurveTo(r * 0.5, -r * 0.7, r * 0.34, -r * 0.35); ctx.lineTo(0, -r * 0.6); ctx.fill();
+  ctx.strokeStyle = '#b98a4a'; ctx.lineWidth = Math.max(1, r * 0.12); ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.lineTo(0, r * 1.2); ctx.stroke();
+  ctx.restore();
+}
 function drawPicks() {
   const p0 = pal(w.dist);
   for (const p of w.pick) {
     const x = px(p.x), y = GY - px(p.y) + Math.sin(w.t * 4 + p.x * 0.05) * 3 * S, r = (p.kind === 'gem' ? 9 : 13) * S;
-    ctx.save(); ctx.translate(x, y); ctx.shadowColor = p.kind === 'gem' ? '#7ef0e0' : p.kind === 'magnet' ? '#ff5a78' : '#9ad0ff'; ctx.shadowBlur = 14;
-    if (p.kind === 'gem') {
+    ctx.save(); ctx.translate(x, y); ctx.shadowColor = p.kind === 'gem' ? '#7ef0e0' : p.kind === 'magnet' ? '#ff5a78' : p.kind === 'feather' ? '#ffd28a' : '#9ad0ff'; ctx.shadowBlur = 14;
+    if (p.kind === 'feather') { ctx.fillStyle = 'rgba(255,210,138,.22)'; ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; feather(0, 0, r); }
+    else if (p.kind === 'gem') {
       ctx.rotate(0.15 * Math.sin(w.t * 3)); ctx.scale(Math.abs(Math.cos(w.t * 2.6 + p.x * 0.02)) * 0.45 + 0.55, 1);
       ctx.fillStyle = '#5fe8d2'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.8, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, 0); ctx.lineTo(0, -r * 0.1); ctx.closePath(); ctx.fill();
@@ -210,14 +249,23 @@ function drawParts(dt: number) {
   for (const q of parts) { ctx.globalAlpha = Math.max(0, q.life / q.max) * 0.8; ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * S, 0, 6.3); ctx.fill(); }
   ctx.globalAlpha = 1;
 }
-let seenGems = 0, seenShield = false, seenSaves = 0;
+let seenFeathers = 0, seenAir = 0, seenGems = 0, seenShield = false, seenSaves = 0;
 function sparkle(c: string, n = 8) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = 60 + Math.random() * 160; parts.push({ x: px(G.FOX_X + 18), y: GY - px(w.fox.y) - 24 * S, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0.5, max: 0.5, r: 2 + Math.random() * 2, c }); }
 }
 function dust(n: number, big = false) {
   const p = pal(w.dist);
-  for (let i = 0; i < n; i++) parts.push({ x: px(G.FOX_X + 8) + Math.random() * 10, y: GY - 2, vx: -(40 + Math.random() * 120) * (big ? 1.4 : 0.8), vy: -(10 + Math.random() * (big ? 90 : 40)), life: 0.4 + Math.random() * 0.3, max: 0.7, r: 1.5 + Math.random() * 2.5, c: i % 3 ? '#d9b27a' : p.glow });
+  for (let i = 0; i < n; i++) parts.push({ x: px(G.FOX_X + 8) + Math.random() * 10, y: GY - px(w.fox.grounded ? w.fox.y : 0) - 2, vx: -(40 + Math.random() * 120) * (big ? 1.4 : 0.8), vy: -(10 + Math.random() * (big ? 90 : 40)), life: 0.4 + Math.random() * 0.3, max: 0.7, r: 1.5 + Math.random() * 2.5, c: i % 3 ? '#d9b27a' : p.glow });
 }
+
+// ---------- short tips and the feather counter ----------
+let tellTimer = 0, forkTold = false;
+function tell(text: string) {
+  $('tell').textContent = text; $('tell').hidden = !text;
+  clearTimeout(tellTimer); if (text) tellTimer = window.setTimeout(() => { $('tell').hidden = true; }, 4500);
+}
+const FEATHER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3C11 4 6 9 6 17c8 0 13-5 14-14z" fill="#fff"/><path d="M20 3c-4 .5-7 2-9 4l5 1z" fill="#ffd28a"/><path d="M17 6 4 20" stroke="#b98a4a" stroke-width="1.6" stroke-linecap="round"/></svg>';
+function showFeathers() { const el = $('feathers'); el.hidden = w.feathers === 0; el.innerHTML = FEATHER_SVG.repeat(w.feathers); el.setAttribute('aria-label', `${w.feathers} extra jumps`); }
 
 // ---------- loop ----------
 const DT = 1 / 120; let acc = 0, last = performance.now();
@@ -227,11 +275,17 @@ function frame(now: number) {
     acc += dt;
     while (acc >= DT) {
       jumpBuf = Math.max(0, jumpBuf - DT);
-      const press = jumpBuf > 0 && w.fox.grounded;
+      // a press in the air uses a feather, unless the fox is about to land: then it waits and becomes a normal jump
+      const under = Math.max(0, ...w.slabs.filter(s => s.y <= w.fox.y && s.x < G.FOX_X + 29 && s.x + s.w > G.FOX_X + 5).map(s => s.y));
+      const landing = w.fox.vy < 0 && w.fox.y - under < -w.fox.vy * 0.09;
+      const press = jumpBuf > 0 && (w.fox.grounded || w.coyote > 0 || w.feathers > 0 && !landing);
       if (press) jumpBuf = 0;
       G.step(w, DT, { jumpPressed: press, jumpHeld, duck: duckKey || duckTouch });
       if (press) { A.sfx('jump'); dust(4); }
       if (w.gems > seenGems) { seenGems = w.gems; A.sfx('gem', w.gems); sparkle('#7ef0e0'); }
+      if (w.airJumps > seenAir) { seenAir = w.airJumps; sparkle('#ffffff', 12); if (!store.getItem('dunedash.flew')) { store.setItem('dunedash.flew', '1'); tell(''); } }
+      if (w.feathers > seenFeathers) { A.sfx('shield'); sparkle('#ffd28a', 14); if (!store.getItem('dunedash.flew')) tell('Feather! Jump again while you\'re in the air'); }
+      if (w.feathers !== seenFeathers) { seenFeathers = w.feathers; showFeathers(); }
       if (w.shield && !seenShield) A.sfx('shield');
       seenShield = w.shield;
       if (w.saves > seenSaves) { seenSaves = w.saves; A.sfx('pop'); flash = 1; sparkle('#9ad0ff', 22); }
@@ -239,6 +293,7 @@ function frame(now: number) {
       if (w.fox.duck && w.fox.grounded && !wasDuck) A.sfx('duck');
       wasGrounded = w.fox.grounded; wasDuck = w.fox.duck && w.fox.grounded;
       if (w.fox.grounded && Math.random() < 0.25) dust(1);
+      if (!forkTold && w.slabs[0]?.first && w.slabs[0].x < G.WORLD_W * 0.8 && w.slabs[0].x > G.FOX_X) { forkTold = true; if (!store.getItem('dunedash.flew')) tell('Hold jump for the high road, or stay low and duck'); }
       if (w.dead && hooks.invincible) { w.dead = false; w.obs = w.obs.filter(o => o.x > G.FOX_X + 80 || o.x + o.w < G.FOX_X - 20); }
       if (w.dead) { die(); break; }
       acc -= DT;
@@ -252,11 +307,15 @@ function frame(now: number) {
     if (m > lastMilestone) { lastMilestone = m; flash = 1; A.sfx('ding', m); }
     A.setMusicSpeed(1 + (w.speed - G.SPEED0) / (G.SPEED_MAX - G.SPEED0) * 0.22);
   }
+  cam += (Math.max(0, Math.min(1, (w.fox.y - 80) / 60)) * 56 - cam) * Math.min(1, dt * 5);
+  GY = H * 0.74 + cam * S;
   flash = Math.max(0, flash - dt * 2.5);
   ctx.save();
   if (phase === 'dead') { const k = Math.max(0, 1 - (now - deadAt) / 350); ctx.translate((Math.random() - .5) * 10 * k, (Math.random() - .5) * 10 * k); }
   drawBackground();
+  drawRuins();
   for (const o of w.obs) drawObstacle(o);
+  for (const o of w.high) drawObstacle(o);
   drawPicks();
   drawParts(dt);
   drawFox();
@@ -275,7 +334,7 @@ function frame(now: number) {
 const show = (id: string) => { $(id).hidden = false; }, hide = (id: string) => { $(id).hidden = true; };
 function begin(isDaily = false) {
   daily = isDaily === true; dayKey = todayKey();
-  w = G.newWorld(daily ? dailySeed(dayKey) : Math.floor(Math.random() * 1e6)); seenMagnet = 0; $('mag-ring').hidden = true; parts = []; seenGems = 0; seenShield = false; seenSaves = 0; lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
+  w = G.newWorld(daily ? dailySeed(dayKey) : Math.floor(Math.random() * 1e6)); seenMagnet = 0; $('mag-ring').hidden = true; parts = []; seenGems = 0; seenShield = false; seenSaves = 0; seenFeathers = 0; seenAir = 0; forkTold = false; showFeathers(); tell(''); lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
   $('score').textContent = '0'; $('best').textContent = String(daily ? meta.dailyBest(dayKey) : best); $('best-l').textContent = daily ? 'Daily best' : 'Best';
   ['start', 'over', 'pause'].forEach(hide); show('hud'); show('touch');
   phase = 'play'; acc = 0; last = performance.now();
@@ -292,7 +351,7 @@ function saveRun() {
   return { sc, isBest };
 }
 function die() {
-  phase = 'dead'; deadAt = performance.now(); A.sfx('die');
+  tell(''); phase = 'dead'; deadAt = performance.now(); A.sfx('die');
   const { sc, isBest } = saveRun();
   const shownBest = daily ? meta.dailyBest(dayKey) : best;
   $('best').textContent = String(shownBest);
@@ -309,7 +368,7 @@ function pause(on: boolean) {
   if (on && phase === 'play') { phase = 'pause'; refreshPause(); show('pause'); }
   else if (!on && phase === 'pause') { hide('pause'); phase = 'play'; last = performance.now(); acc = 0; }
 }
-function toMenu() { if (phase === 'pause') saveRun(); daily = false; ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
+function toMenu() { if (phase === 'pause') saveRun(); daily = false; ['over', 'pause'].forEach(hide); hide('hud'); hide('touch'); tell(''); phase = 'ready'; w = G.newWorld(1); w.obs = []; w.gap = 1e9; refreshRecords(); show('start'); }
 function refreshSkins() {
   skin = meta.selected; $('bank').textContent = `${meta.bank} gems banked`;
   const row = $('skins'); row.textContent = '';
