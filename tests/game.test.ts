@@ -201,3 +201,14 @@ describe('the ruins', () => {
     expect(run(true)).toBe(104); expect(run(false)).toBe(0);
   });
 });
+
+describe('the view on an upright phone', () => {
+  it('always shows an obstacle in time, and never less than the old fixed view once the fox is fast', () => {
+    for (let v = G.SPEED0; v <= G.SPEED_MAX; v += 10) {
+      const ahead = G.upView(v) + G.TRIM - (G.FOX_X + 29);
+      expect(ahead).toBeGreaterThanOrEqual(Math.min(501, v * G.SEE) - 1e-6);
+      expect(G.upView(v)).toBeLessThan(620);
+      expect(G.upView(v) + G.TRIM).toBeLessThan(G.WORLD_W + 40);   // obstacles still appear off screen
+    }
+  });
+});

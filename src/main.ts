@@ -21,13 +21,15 @@ let parts: Part[] = [];
 
 // ---------- layout ----------
 let W = 0, H = 0, S = 1, GY = 0, cam = 0;   // cam: how far the view has tilted up to follow the fox
+let wideS = 1, up = false;                // up: an upright phone, where the view starts close and pulls back with speed
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // at least 620 world units across, so a narrow phone still sees obstacles coming
-  S = Math.max(Math.min(H / 340, W / 620), W / G.WORLD_W);
+  wideS = Math.max(Math.min(H / 340, W / 620), W / G.WORLD_W); up = W / 620 < H / 340 && W < H;
+  if (up) S = W / G.upView(w ? w.speed : G.SPEED0); else S = wideS;
   GY = H * 0.74;
 }
 addEventListener('resize', resize); resize();
@@ -172,7 +174,7 @@ function drawRuins() {
   const p = pal(w.dist), stone = mix(p.near, '#d9b27a', 0.45), dark = mix(p.near, '#000000', 0.25), lit = mix(stone, p.moon, 0.45);
   for (const s of w.slabs) {
     const x = px(s.x), y = GY - px(s.y), wd = px(s.w), th = px(15);
-    if (x > W + 20 || x + wd < -20) continue;
+    if (x > W + 20 + px(G.TRIM) || x + wd < -20) continue;
     // pillars stand behind the runner, dim enough to see obstacles in front of them
     const n = Math.max(2, Math.round(s.w / 130));
     for (let i = 0; i < n; i++) { const cx = x + wd * (i + 0.5) / n; ctx.fillStyle = dark; ctx.globalAlpha = 0.55; ctx.fillRect(cx - px(8), y + th, px(16), GY - y - th); ctx.fillRect(cx - px(12), y + th, px(24), px(7)); }
@@ -264,6 +266,15 @@ function tell(text: string) {
   $('tell').textContent = text; $('tell').hidden = !text;
   clearTimeout(tellTimer); if (text) tellTimer = window.setTimeout(() => { $('tell').hidden = true; }, 4500);
 }
+/** In the first few runs: how to jump at the start, and how to duck when the first bat is on its way. */
+const coarse = matchMedia('(pointer: coarse)').matches;
+let toldJump = false, toldDuck = false;
+function teach() {
+  if (runs > 3) return;
+  if (!toldJump) { toldJump = true; if (!store.getItem('dunedash.ducked')) tell(coarse ? 'Tap to jump. Hold for a higher jump' : 'Space to jump. Hold it to jump higher'); }
+  if (w.fox.duck && w.obs.some(o => o.type === 'bat' && o.x < 400)) store.setItem('dunedash.ducked', '1');
+  if (!toldDuck && !w.slabs.length && w.obs.some(o => o.type === 'bat')) { toldDuck = true; if (!store.getItem('dunedash.ducked')) tell(coarse ? 'A bat! Hold the bottom of the screen to duck' : 'A bat! Hold ↓ to duck'); }
+}
 const FEATHER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3C11 4 6 9 6 17c8 0 13-5 14-14z" fill="#fff"/><path d="M20 3c-4 .5-7 2-9 4l5 1z" fill="#ffd28a"/><path d="M17 6 4 20" stroke="#b98a4a" stroke-width="1.6" stroke-linecap="round"/></svg>';
 function showFeathers() { const el = $('feathers'); el.hidden = w.feathers === 0; el.innerHTML = FEATHER_SVG.repeat(w.feathers); el.setAttribute('aria-label', `${w.feathers} extra jumps`); }
 
@@ -293,11 +304,12 @@ function frame(now: number) {
       if (w.fox.duck && w.fox.grounded && !wasDuck) A.sfx('duck');
       wasGrounded = w.fox.grounded; wasDuck = w.fox.duck && w.fox.grounded;
       if (w.fox.grounded && Math.random() < 0.25) dust(1);
-      if (!forkTold && w.slabs[0]?.first && w.slabs[0].x < G.WORLD_W * 0.8 && w.slabs[0].x > G.FOX_X) { forkTold = true; if (!store.getItem('dunedash.flew')) tell('Hold jump for the high road, or stay low and duck'); }
+      if (!forkTold && w.slabs[0]?.first && w.slabs[0].x < G.WORLD_W * 0.8 && w.slabs[0].x > G.FOX_X) { forkTold = true; if (!store.getItem('dunedash.flew')) { toldDuck = true; tell(`Hold jump for the high road, or stay low: hold ${coarse ? 'the bottom of the screen' : '↓'} to duck`); } }
       if (w.dead && hooks.invincible) { w.dead = false; w.obs = w.obs.filter(o => o.x > G.FOX_X + 80 || o.x + o.w < G.FOX_X - 20); }
       if (w.dead) { die(); break; }
       acc -= DT;
     }
+    teach();
     const sc = G.score(w); $('score').textContent = String(sc); if (sc > (daily ? meta.dailyBest(dayKey) : best)) $('best').textContent = String(sc);
     const ring = $('mag-ring'); ring.hidden = w.magnet <= 0;
     if (w.magnet > 0) ring.style.setProperty('--p', String(Math.round(w.magnet / G.MAGNET_TIME * 360)));
@@ -307,12 +319,14 @@ function frame(now: number) {
     if (m > lastMilestone) { lastMilestone = m; flash = 1; A.sfx('ding', m); }
     A.setMusicSpeed(1 + (w.speed - G.SPEED0) / (G.SPEED_MAX - G.SPEED0) * 0.22);
   }
+  if (up) S += (W / G.upView(phase === 'ready' ? G.SPEED0 : w.speed) - S) * Math.min(1, dt * 4);
   cam += (Math.max(0, Math.min(1, (w.fox.y - 80) / 60)) * 56 - cam) * Math.min(1, dt * 5);
   GY = H * 0.74 + cam * S;
   flash = Math.max(0, flash - dt * 2.5);
   ctx.save();
   if (phase === 'dead') { const k = Math.max(0, 1 - (now - deadAt) / 350); ctx.translate((Math.random() - .5) * 10 * k, (Math.random() - .5) * 10 * k); }
   drawBackground();
+  ctx.save(); if (up) ctx.translate(-px(G.TRIM), 0);
   drawRuins();
   for (const o of w.obs) drawObstacle(o);
   for (const o of w.high) drawObstacle(o);
@@ -321,6 +335,7 @@ function frame(now: number) {
   drawFox();
   drawShield();
   drawMagnet();
+  ctx.restore();
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.12})`; ctx.fillRect(0, 0, W, H); }
   if (phase === 'play' && w.speed > 480) { // speed streaks
     ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1;
@@ -334,7 +349,7 @@ function frame(now: number) {
 const show = (id: string) => { $(id).hidden = false; }, hide = (id: string) => { $(id).hidden = true; };
 function begin(isDaily = false) {
   daily = isDaily === true; dayKey = todayKey();
-  w = G.newWorld(daily ? dailySeed(dayKey) : Math.floor(Math.random() * 1e6)); seenMagnet = 0; $('mag-ring').hidden = true; parts = []; seenGems = 0; seenShield = false; seenSaves = 0; seenFeathers = 0; seenAir = 0; forkTold = false; showFeathers(); tell(''); lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
+  w = G.newWorld(daily ? dailySeed(dayKey) : Math.floor(Math.random() * 1e6)); seenMagnet = 0; $('mag-ring').hidden = true; parts = []; seenGems = 0; seenShield = false; seenSaves = 0; seenFeathers = 0; seenAir = 0; forkTold = false; toldJump = toldDuck = false; showFeathers(); tell(''); lastMilestone = 0; wasGrounded = true; jumpBuf = 0;
   $('score').textContent = '0'; $('best').textContent = String(daily ? meta.dailyBest(dayKey) : best); $('best-l').textContent = daily ? 'Daily best' : 'Best';
   ['start', 'over', 'pause'].forEach(hide); show('hud'); show('touch');
   phase = 'play'; acc = 0; last = performance.now();
