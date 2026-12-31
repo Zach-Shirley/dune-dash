@@ -8,7 +8,7 @@ export const RUNWAY = 300;          // distance run before the first obstacle ap
 export const WORLD_W = 760;       // distance at which obstacles spawn, in world units
 /** An upright phone: how much of the left side is trimmed off, and how much of the world shows. It starts close and pulls
  *  back as the fox speeds up, so an obstacle is always seen at least SEE seconds ahead, or 501 units, the most it ever needs. */
-export const TRIM = 40, SEE = 1.15;
+export const TRIM = 40, SEE = 1.3;
 export const upView = (speed: number) => FOX_X + 29 - TRIM + Math.min(501, speed * SEE);
 
 export type ObsType = 'cactus' | 'cactus2' | 'tall' | 'weed' | 'bat' | 'spikes' | 'boulder';
